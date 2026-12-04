@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HELIOFALL — gravity-slingshot space salvage</title>
+<meta name="viewport" content="width=1280">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1280px; height: 800px; overflow: hidden; background: #04050c; }
+  body { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #e8e4d8; }
+  #c { position: absolute; inset: 0; width: 1280px; height: 800px; display: block; }
+  #hud { position: absolute; inset: 0; pointer-events: none; }
+  b { color: #ffd34d; font-weight: 700; }
+
+  .topbar {
+    position: absolute; top: 0; left: 0; right: 0; height: 46px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 18px; background: rgba(4,6,12,0.88);
+    border-bottom: 1px solid rgba(232,179,74,0.4);
+  }
+  .topbar .title { font-size: 24px; letter-spacing: 6px; color: #e8b34a; font-weight: 700; }
+  .topbar .ship { font-size: 14px; letter-spacing: 3px; color: #c8cdd8; }
+  .topbar .score { font-size: 14px; letter-spacing: 2px; color: #c8cdd8; }
+
+  .panel {
+    position: absolute; background: rgba(6,10,20,0.85);
+    border: 1px solid rgba(232,179,74,0.45); border-radius: 8px;
+    padding: 10px 12px; box-shadow: 0 4px 18px rgba(0,0,0,0.5);
+  }
+  .panel .h { font-size: 12px; letter-spacing: 2px; color: #e8b34a; margin-bottom: 6px; font-weight: 700; }
+
+  .threat { top: 58px; left: 14px; width: 305px; }
+  .threat .warn { color: #ff7a5c; font-size: 13px; letter-spacing: 1px; font-weight: 700; }
+  .threat .collapse { font-size: 30px; color: #ff5a3c; letter-spacing: 1px; margin: 2px 0; }
+  .threat .collapse b { color: #ffd34d; }
+  .threat .obj { font-size: 13px; line-height: 1.35; }
+  .threat .dim { font-size: 12px; color: #9aa3b2; margin-top: 4px; line-height: 1.35; }
+
+  .res { top: 58px; right: 14px; width: 248px; }
+  .res .row { display: flex; justify-content: space-between; font-size: 14px; letter-spacing: 1px; padding: 1px 0; }
+  .res .bar { height: 7px; background: rgba(255,255,255,0.12); border-radius: 4px; margin: 2px 0 5px; overflow: hidden; }
+  .res .bar i { display: block; height: 100%; border-radius: 4px; }
+  .res .bar i.fuel { background: linear-gradient(90deg, #e8a33c, #ffd34d); }
+  .res .bar i.hull { background: linear-gradient(90deg, #3fae6a, #7fe0a0); }
+
+  .bottom {
+    position: absolute; left: 14px; right: 14px; bottom: 42px;
+    display: flex; gap: 12px; align-items: flex-end;
+  }
+  .bottom .panel { position: static; }
+  .chart { width: 285px; flex: none; }
+  .chart .dots { font-size: 15px; letter-spacing: 5px; color: #ffd34d; margin: 2px 0; }
+  .chart .dots .open { color: #7fa8c9; }
+  .chart .names { font-size: 10px; color: #9aa3b2; letter-spacing: 1px; line-height: 1.4; }
+  .chart .next { font-size: 13px; margin-top: 5px; }
+  .chart .contracts-line { font-size: 12px; color: #c8cdd8; margin-top: 3px; }
+
+  .decision { flex: 1; }
+  .decision .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .decision .opt { border: 1px solid rgba(127,224,255,0.4); border-radius: 6px; padding: 7px 9px; }
+  .decision .opt-head { font-size: 14px; }
+  .decision .opt-head .key { color: #7fe0ff; font-weight: 700; }
+  .decision .opt-stake { font-size: 12px; color: #9aa3b2; margin-top: 3px; line-height: 1.35; }
+  .decision .opt-line { font-size: 13px; color: #ffd34d; margin-top: 3px; }
+  .decision .foot { font-size: 11px; color: #9aa3b2; margin-top: 6px; letter-spacing: 1px; }
+  .decision.wide .opt-head { font-size: 16px; }
+  .decision.wide .opt-line { font-size: 14px; }
+
+  .log { width: 305px; flex: none; }
+  .log .log-row { font-size: 13px; line-height: 1.45; padding: 1px 0; }
+  .log .log-row span { color: #7fe0ff; font-weight: 700; margin-right: 6px; }
+
+  .strip {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 34px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; letter-spacing: 2px; color: #c8cdd8;
+    background: rgba(4,6,12,0.88); border-top: 1px solid rgba(232,179,74,0.4);
+  }
+
+  .mid {
+    position: absolute; left: 14px; right: 14px; top: 228px;
+    display: flex; gap: 12px; align-items: flex-start;
+    justify-content: space-between;
+  }
+  .mid .panel { position: static; }
+  .contracts { width: 500px; flex: none; }
+  .contracts .contract { border-left: 3px solid #e8b34a; padding: 4px 0 4px 9px; margin-bottom: 8px; }
+  .contracts .contract.urgent { border-left-color: #ff5a3c; }
+  .contracts .c-head { font-size: 14px; }
+  .contracts .c-head .due { color: #ff7a5c; margin-left: 8px; }
+  .contracts .c-head .state { color: #7fe0ff; margin-left: 8px; font-size: 12px; }
+  .contracts .c-route { font-size: 12px; color: #9aa3b2; }
+  .contracts .c-terms { font-size: 13px; margin-top: 1px; }
+  .contracts .c-pay { font-size: 13px; color: #ffd34d; }
+  .contracts .c-cost { font-size: 12px; color: #ff9a7a; }
+  .contracts.hidden { display: none; }
+  .mid.hidden { display: none; }
+
+  .relics { width: 400px; flex: none; }
+  .relics .relic-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+  .relics .relic { font-size: 12px; line-height: 1.35; }
+  .relics .relic b { display: block; color: #ffd34d; font-size: 12px; }
+  .relics .relic span { color: #c8cdd8; }
+
+  .mid-center {
+    position: absolute; top: 78px; left: 50%; transform: translateX(-50%);
+    width: 740px;
+  }
+  .mid-center .panel { position: static; width: 100%; }
+  .mid-center-narrow {
+    position: absolute; top: 70px; left: 330px; right: 330px;
+  }
+  .mid-center-narrow .panel { position: static; width: 100%; }
+
+  .ledger-title { font-size: 24px; letter-spacing: 3px; color: #e8b34a; text-align: center; font-weight: 700; }
+  .ledger-sub { font-size: 12px; letter-spacing: 2px; color: #9aa3b2; text-align: center; margin: 3px 0 8px; }
+  .ledger table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  .ledger th { font-size: 11px; letter-spacing: 2px; color: #9aa3b2; text-align: left; padding: 3px 8px; border-bottom: 1px solid rgba(232,179,74,0.4); }
+  .ledger td { padding: 4px 8px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+  .ledger tr.total td { border-top: 2px solid #e8b34a; border-bottom: none; font-weight: 700; color: #ffd34d; }
+  .ledger-foot { font-size: 13px; text-align: center; margin-top: 8px; line-height: 1.5; }
+
+  .discovery { text-align: center; padding: 22px 26px; }
+  .disc-banner { font-size: 34px; letter-spacing: 3px; color: #ffd34d; font-weight: 700; }
+  .disc-sub { font-size: 15px; color: #7fe0ff; letter-spacing: 1px; margin: 6px 0 10px; }
+  .disc-body { font-size: 14px; line-height: 1.55; color: #e8e4d8; max-width: 640px; margin: 0 auto; }
+  .disc-relic { font-size: 14px; margin-top: 12px; color: #c8cdd8; }
+  .disc-relic b { color: #ffd34d; }
+
+  .prompt {
+    position: absolute; left: 50%; top: 58%; transform: translateX(-50%);
+    background: rgba(6,10,20,0.9); border: 1px solid #7fe0ff; border-radius: 6px;
+    padding: 8px 16px; font-size: 14px; letter-spacing: 1px; color: #7fe0ff;
+  }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+</head>
+<body>
+<canvas id="c" width="1280" height="800"></canvas>
+<div id="hud"></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
