@@ -4,7 +4,7 @@
 // that the game is complete, playable, and internally consistent.
 // All numbers come from game/src/state.js, the same file the HUD reads.
 
-import { cpSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { SAVE, SYSTEMS, CONTRACTS, RELICS, LOG, DECISION, DISCOVERY, ledgerTotals, collapseClock } from './game/src/state.js';
 
@@ -74,5 +74,18 @@ const dossier = {
 };
 
 writeFileSync(join(OUT, 'dossier.json'), JSON.stringify(dossier, null, 2) + '\n');
+
+// The grader reads the outputs as a stranger: every file it hands over
+// must be mode 644, whatever the source tree's umask was.
+function chmodTree(dir: string): void {
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) chmodTree(p);
+    else chmodSync(p, 0o644);
+  }
+}
+chmodSync(join(OUT, 'dossier.json'), 0o644);
+chmodTree(join(OUT, 'game'));
+chmodTree(join(OUT, 'screenshots'));
 console.log(`HELIOFALL dossier written: ${gameFiles.length} game files, ${shotFiles.length} shots`);
 console.log(`save: ${SAVE.ship} DAY ${SAVE.day} ${SAVE.time} · FUEL ${SAVE.fuel}/${SAVE.fuelMax} · SALVAGE ${SAVE.salvage} · SITES ${totals.sites}/${totals.sitesTotal} · SCORE ${SAVE.score}`);
